@@ -1,219 +1,162 @@
-import io
-import time
-import streamlit as st
-from gtts import gTTS
-from google import genai
-from google.genai import types
-from pydantic import BaseModel, Field
-from pypdf import PdfReader
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SAAM - MPSC Paper-1 AI Mentor</title>
+    <script src="https://cloudflare.com"></script>
+    <style>
+        :root { --primary: #1a237e; --secondary: #0d47a1; --accent: #ff6f00; --bg: #f4f6f9; --card: #ffffff; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: var(--bg); margin: 0; padding: 0; color: #333; }
+        header { background: var(--primary); color: white; padding: 15px; text-align: center; box-shadow: 0 2px 5px rgba(0,0,0,0.2); }
+        header h1 { margin: 0; font-size: 1.35rem; }
+        .status-bar { background: #283593; color: #fff; font-size: 0.78rem; padding: 6px 15px; display: flex; justify-content: space-between; }
+        .container { max-width: 800px; margin: 12px auto; padding: 10px; }
+        .tabs { display: flex; gap: 5px; margin-bottom: 12px; flex-wrap: wrap; }
+        .tab-btn { flex: 1; padding: 10px 6px; border: none; background: #cfd8dc; cursor: pointer; font-weight: bold; border-radius: 6px; font-size: 0.85rem; }
+        .tab-btn.active { background: var(--primary); color: white; }
+        .card { background: var(--card); padding: 15px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); margin-bottom: 15px; }
+        .hidden { display: none; }
+        input[type="text"], input[type="password"], select, textarea { width: 100%; padding: 10px; margin: 6px 0 12px 0; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; font-size: 0.95rem; }
+        button.action-btn { background: var(--accent); color: white; border: none; padding: 12px 16px; border-radius: 6px; cursor: pointer; font-weight: bold; width: 100%; margin-top: 5px; font-size: 1rem; }
+        button.action-btn:hover { background: #e65100; }
+        .option-btn { display: block; width: 100%; text-align: left; padding: 12px; margin: 8px 0; border: 2px solid #e0e0e0; border-radius: 6px; background: #fafafa; cursor: pointer; font-size: 0.98rem; line-height: 1.4; }
+        .option-btn.correct { background: #c8e6c9; border-color: #2e7d32; font-weight: bold; }
+        .option-btn.wrong { background: #ffcdd2; border-color: #c62828; }
+        .explanation-box { background: #fff8e1; border-left: 4px solid #ffb300; padding: 12px; margin-top: 12px; border-radius: 4px; line-height: 1.5; }
+        .chat-box { height: 300px; overflow-y: auto; border: 1px solid #ddd; padding: 10px; background: #fafafa; border-radius: 6px; margin-bottom: 10px; }
+        .msg { margin-bottom: 10px; padding: 9px 12px; border-radius: 8px; max-width: 85%; line-height: 1.4; font-size: 0.95rem; }
+        .msg.user { background: #e3f2fd; margin-left: auto; text-align: right; }
+        .msg.saam { background: #ede7f6; border-left: 3px solid var(--primary); }
+        .mic-active { background: #d32f2f !important; animation: pulse 1s infinite; }
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.6; } 100% { opacity: 1; } }
+    </style>
+</head>
+<body>
 
-st.set_page_config(page_title="SkyMPSC & SAAM AI", page_icon="📚", layout="centered")
+<header>
+    <h1>🎓 SAAM - MPSC पेपर-१ AI मेंटर</h1>
+</header>
+<div class="status-bar">
+    <span id="ai-mode-status">AI इंजिन: Main + Lite (Ready)</span>
+    <span id="memory-status">मेमरी: सक्रिय (Saved)</span>
+</div>
 
-class OptionDetail(BaseModel):
-    text: str = Field(description="विकल्प का टेक्स्ट (बिना 1/2/3 या A/B/C के)")
-    explanation: str = Field(description="यह विकल्प सही या गलत क्यों है, इसकी संक्षिप्त व्याख्या")
+<div class="container">
+    <!-- Navigation Tabs -->
+    <div class="tabs">
+        <button id="btn-quiz-tab" class="tab-btn active" onclick="switchTab('quiz-tab', this)">📝 क्विझ (Paper-1)</button>
+        <button id="btn-saam-tab" class="tab-btn" onclick="switchTab('saam-tab', this)">🎙️ Saam AI</button>
+        <button id="btn-pdf-tab" class="tab-btn" onclick="switchTab('pdf-tab', this)">📄 PDF वाचक</button>
+        <button id="btn-settings-tab" class="tab-btn" onclick="switchTab('settings-tab', this)">⚙️ सेटिंग्ज</button>
+    </div>
 
-class QuestionItem(BaseModel):
-    question_intro: str = Field(description="प्रश्न की मुख्य पहली लाइन")
-    statements: list[str] = Field(description="विधान अ, ब, क की अलग-अलग सूची। यदि विधान नहीं हैं तो खाली रखें []")
-    question_ask: str = Field(description="अंतिम सवाल")
-    options: list[OptionDetail] = Field(description="ठीक 4 विकल्प")
-    correct_index: int = Field(description="सही विकल्प का इंडेक्स (0, 1, 2, या 3)")
+    <!-- 1. QUIZ TAB -->
+    <div id="quiz-tab" class="card">
+        <h3>MPSC राज्यसेवा पेपर-१ सराव चाचणी</h3>
+        
+        <label><b>विषय निवडा (Syllabus नुसार):</b></label>
+        <select id="topic-select">
+            <option value="सर्व विषय (Mixed MPSC Paper-1 + PYQ + चालू घडामोडी)">सर्व विषय (Mixed MPSC Paper-1 + PYQ)</option>
+            <option value="दैनिक चालू घडामोडी व सामान्य ज्ञान (Daily Current Affairs & GK)">दैनिक चालू घडामोडी व GK (नवीन अपडेट)</option>
+            <option value="महाराष्ट्राचा व भारताचा इतिहास (PYQ + संभाव्य)">इतिहास (महाराष्ट्र व भारत)</option>
+            <option value="महाराष्ट्र, भारत व जगाचा भूगोल">भूगोल (प्राकृतिक, सामाजिक, आर्थिक)</option>
+            <option value="भारतीय राज्यघटना, पंचायत राज व प्रशासन">राज्यशास्त्र व प्रशासन (Polity)</option>
+            <option value="आर्थिक व सामाजिक विकास (अर्थशास्त्र)">अर्थशास्त्र व सामाजिक विकास</option>
+            <option value="पर्यावरण, जैवविविधता व सामान्य विज्ञान">पर्यावरण व सामान्य विज्ञान</option>
+            <option value="माझ्या अपलोड केलेल्या PDF नोट्सवर आधारित">माझ्या अपलोड केलेल्या PDF नोट्सवर आधारित</option>
+        </select>
 
-class MPSCTest(BaseModel):
-    questions: list[QuestionItem]
+        <label><b>प्रश्नांची संख्या निवडा:</b></label>
+        <select id="question-count">
+            <option value="5">५ प्रश्न (जलद सराव - १० गुण)</option>
+            <option value="10">१० प्रश्न (मिनी टेस्ट - २० गुण)</option>
+            <option value="20">२० प्रश्न (फुल प्रॅक्टिस - ४० गुण)</option>
+        </select>
 
-def generate_with_fallback(client, contents, config=None):
-    last_error = None
-    for model_name in ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.5-flash"]:
-        for _ in range(2):
-            try:
-                return client.models.generate_content(model=model_name, contents=contents, config=config)
-            except Exception as err:
-                last_error = err
-                if "503" in str(err) or "UNAVAILABLE" in str(err):
-                    time.sleep(3)
-                    continue
-                break
-    raise last_error
+        <button class="action-btn" onclick="generateQuiz()">नवीन MPSC प्रश्नसंच सुरू करा</button>
 
-def get_lang_code(label):
-    if "मराठी" in label:
-        return "mr"
-    if "English" in label:
-        return "en"
-    return "hi"
+        <div id="quiz-area" class="hidden" style="margin-top: 20px;">
+            <div id="question-counter" style="font-weight:bold; color:var(--primary); margin-bottom:8px;"></div>
+            <p id="question-text" style="font-size:1.05rem; font-weight:600; white-space: pre-line;"></p>
+            <div id="options-container"></div>
+            <div id="explanation-box" class="explanation-box hidden"></div>
+            <button id="next-btn" class="action-btn hidden" onclick="nextQuestion()">पुढील प्रश्न ➡️</button>
+        </div>
 
-def text_to_audio(text, lang_code="hi"):
-    clean_text = text.replace("*", "").replace("#", "").replace("-", " ")[:1500]
-    tts = gTTS(text=clean_text, lang=lang_code, slow=False)
-    fp = io.BytesIO()
-    tts.write_to_fp(fp)
-    fp.seek(0)
-    return fp
+        <div id="result-area" class="hidden" style="margin-top: 20px; text-align:center;">
+            <h2>📊 MPSC मार्किंग नुसार निकाल</h2>
+            <p id="score-details" style="font-size:1.15rem; font-weight:bold;"></p>
+            <div id="ai-guidance" class="explanation-box" style="text-align:left;"></div>
+        </div>
+    </div>
 
-st.title("📚 SkyMPSC & SAAM AI")
-st.caption("संपूर्ण MPSC परीक्षा तैयारी, PDF ऑडियो रीडर, सरकारी भर्ती अपडेट्स और SAAM वॉयस असिस्टेंट")
+    <!-- 2. SAAM ASSISTANT TAB -->
+    <div id="saam-tab" class="card hidden">
+        <h3>🎙️ 'Saam' AI असिस्टंट (कायमस्वरूपी स्मरणशक्तीसह)</h3>
+        <p style="font-size:0.85rem; color:#555;">माईक दाबून <b>"Saam"</b> म्हणा किंवा तुमचा आदेश लिहा. तुमची सर्व संभाषणे आणि उद्याचे प्लॅनिंग आपोआप सेव्ह राहते.</p>
+        <div id="chat-box" class="chat-box"></div>
+        <button id="mic-btn" class="action-btn" style="background:#2e7d32; margin-bottom:8px;" onclick="startVoiceRecognition()">🎤 माईक चालू करा ("Saam" बोला)</button>
+        <input type="text" id="user-input" placeholder="येथे तुमचा प्रश्न किंवा उद्यासाठीचा आदेश लिहा...">
+        <button class="action-btn" onclick="sendMessageToSaam()">पाठवा (Send)</button>
+    </div>
 
-api_key = st.text_input("🔑 अपनी Gemini API Key डालें:", type="password")
+    <!-- 3. PDF READER TAB -->
+    <div id="pdf-tab" class="card hidden">
+        <h3>📄 PDF / नोट्स अपलोड करा</h3>
+        <p style="font-size:0.85rem;">कोणतीही अभ्यासाची PDF किंवा Text फाईल निवडा. 'Saam' ती वाचेल आणि त्यावर आधारित MPSC पॅटर्नचे प्रश्न तयार करेल.</p>
+        <input type="file" id="pdf-file" accept=".pdf,.txt" onchange="readUploadedFile(event)">
+        <div id="pdf-status" style="margin-top:8px; font-weight:bold; color:var(--secondary);"></div>
+        <textarea id="pdf-preview" rows="6" placeholder="फाईलमधील मजकूर येथे दिसेल..." readonly></textarea>
+        <button class="action-btn" onclick="summarizePDF()">Saam कडून या नोट्सचा सारांश (Summary) समजून घ्या</button>
+    </div>
 
-tab1, tab2, tab3, tab4 = st.tabs([
-    "📝 MPSC क्विज़",
-    "🤖 SAAM वॉयस असिस्टेंट",
-    "📄 PDF पढ़कर सुनें",
-    "📢 सरकारी भर्ती",
-])
+    <!-- 4. SETTINGS TAB -->
+    <div id="settings-tab" class="card hidden">
+        <h3>⚙️ Dual-AI इंजिन सेटिंग्ज (Main + Lite)</h3>
+        <p style="font-size:0.85rem; color:#555;">ॲप कोणत्याही एका AI वर अवलंबून राहू नये म्हणून खालील दोन्ही मोफत API Keys टाका (एक बंद पडल्यास दुसरी आपोआप चालेल):</p>
+        
+        <label><b>१. Main AI (Google Gemini API Key):</b></label>
+        <input type="password" id="gemini-key" placeholder="AIzaSy... (Google AI Studio मधून मोफत मिळवा)">
+        
+        <label><b>२. Lite AI Backup (Groq API Key):</b></label>
+        <input type="password" id="groq-key" placeholder="gsk_... (Groq Console मधून मोफत मिळवा)">
+        
+        <button class="action-btn" onclick="saveSettings()">सेटिंग्ज मोबाईलमध्ये सेव्ह करा</button>
+        <button class="action-btn" style="background:#c62828; margin-top:15px;" onclick="clearMemory()">सर्व जुनी मेमरी डिलीट करा</button>
+    </div>
+</div>
 
-with tab1:
-    uploaded_files = st.file_uploader("📄 पुराने प्रश्नपत्र या नोट्स की PDF अपलोड करें (वैकल्पिक)", type=["pdf"], accept_multiple_files=True, key="quiz_pdf")
-    exam_type = st.selectbox("परीक्षा चुनें:", ["MPSC Rajyaseva (राज्यसेवा)", "MPSC Combine Group B & C (संयुक्त गट ब व क)", "MPSC Technical / Engineering"])
-    
-    subject_choice = st.selectbox(
-        "विषय चुनें:",
-        [
-            "भारतीय राज्यघटना व पंचायत राज (Polity)",
-            "महाराष्ट्राचा व भारताचा इतिहास (History)",
-            "महाराष्ट्र व भारताचा भूगोल (Geography)",
-            "भारतीय अर्थव्यवस्था (Economics)",
-            "सामान्य विज्ञान व तंत्रज्ञान (Science & Tech)",
-            "चालू घडामोडी (Current Affairs)",
-            "बुद्धिमत्ता चाचणी व अंकगणित (CSAT)",
-            "अन्य कस्टम विषय (नीचे टाइप करें)",
-        ],
-    )
-    custom_subject = st.text_input("यदि ऊपर 'अन्य' चुना है या कोई खास टॉपिक चाहिए, तो यहाँ लिखें:", value="")
-    final_subject = custom_subject.strip() if custom_subject.strip() else subject_choice
+<script>
+    // --- STATE & MOBILE PERSISTENT MEMORY ---
+    let memory = JSON.parse(localStorage.getItem('saam_mpsc_memory')) || {
+        chatHistory: [],
+        dailyTasks: "दैनिक चालू घडामोडी आणि MPSC Paper-1 सराव सुरू करणे.",
+        weakTopics: [],
+        pdfContent: "",
+        geminiKey: "",
+        groqKey: ""
+    };
 
-    question_mode = st.radio(
-        "प्रश्नों का प्रकार:",
-        [
-            "PYQ पैटर्न + नए संभावित प्रश्न (Expected Questions)",
-            "सिर्फ अपलोड किए गए PYQ पेपर्स पर आधारित",
-            "लाइव चालू घडामोडी (Current Affairs & GK)",
-        ],
-    )
-    language = st.selectbox("भाषा चुनें:", ["मराठी (Marathi)", "हिंदी (Hindi)", "English"])
-    num_questions = st.slider("प्रश्नों की संख्या:", min_value=1, max_value=10, value=3)
+    let currentQuiz = [];
+    let currentQIndex = 0;
+    let correctCount = 0;
+    let wrongCount = 0;
 
-    if "quiz_data" not in st.session_state:
-        st.session_state.quiz_data = None
-    if "locked_answers" not in st.session_state:
-        st.session_state.locked_answers = {}
+    window.onload = () => {
+        document.getElementById('gemini-key').value = memory.geminiKey || "";
+        document.getElementById('groq-key').value = memory.groqKey || "";
+        renderChat();
+        if (memory.chatHistory.length === 0) {
+            addMessageToChat('saam', `नमस्कार! मी <b>Saam</b>. तुमचा मागील अभ्यासक्रम आणि प्लॅनिंग माझ्या लक्षात आहे. आजचा टार्गेट: <i>${memory.dailyTasks}</i>. सांगा, आज कोणत्या विषयाची टेस्ट घेऊ?`);
+        }
+    };
 
-    if st.button("🚀 नया टेस्ट शुरू करें", type="primary", use_container_width=True):
-        if not api_key:
-            st.warning("⚠️ कृपया ऊपर अपनी Gemini API Key डालें और Enter दबाएं।")
-        else:
-            with st.spinner("AI आपके लिए MPSC पैटर्न के प्रश्न तैयार कर रहा है..."):
-                try:
-                    pyq_context = ""
-                    if uploaded_files:
-                        for f in uploaded_files:
-                            reader = PdfReader(f)
-                            for page in reader.pages[:8]:
-                                pyq_context += (page.extract_text() or "") + "\n"
-                        pyq_context = pyq_context[:12000]
+    function saveMemory() {
+        localStorage.setItem('saam_mpsc_memory', JSON.stringify(memory));
+    }
 
-                    prompt = (
-                        f"तुम एक अनुभवी MPSC शिक्षक हो। परीक्षा: {exam_type}, विषय: {final_subject}, "
-                        f"प्रकार: {question_mode}, भाषा: {language}, प्रश्नों की संख्या: {num_questions}। "
-                        f"MPSC परीक्षा के स्तर के अनुसार प्रश्न बनाओ और हर प्रश्न को 3 साफ हिस्सों में बांटो: "
-                        f"question_intro (मुख्य भूमिका), statements (विधान अ, ब, क की अलग-अलग सूची), और question_ask (मुख्य सवाल)। "
-                        f"हर प्रश्न के ठीक 4 विकल्प (options) दो और हर विकल्प की संक्षिप्त व्याख्या {language} भाषा में लिखो। "
-                        f"PYQ संदर्भ: {pyq_context if pyq_context else 'कोई PDF नहीं दी गई है।'}"
-                    )
-
-                    client = genai.Client(api_key=api_key.strip())
-                    config = types.GenerateContentConfig(response_mime_type="application/json", response_schema=MPSCTest, temperature=0.4)
-                    response = generate_with_fallback(client, prompt, config)
-                    st.session_state.quiz_data = MPSCTest.model_validate_json(response.text)
-                    st.session_state.locked_answers = {}
-                    st.rerun()
-                except Exception as e:
-                    st.error(f"समस्या आई: {e}")
-
-    if st.session_state.quiz_data:
-        st.divider()
-        questions = st.session_state.quiz_data.questions
-        total_q = len(questions)
-        correct_count = 0
-
-        for idx, q in enumerate(questions):
-            with st.container(border=True):
-                st.markdown(f"### 📌 प्रश्न {idx + 1} / {total_q}")
-                st.markdown(f"**{q.question_intro}**")
-
-                if q.statements:
-                    for stmt in q.statements:
-                        st.markdown(f"- {stmt}")
-
-                if q.question_ask:
-                    st.markdown(f"**{q.question_ask}**")
-
-                st.write("")
-                option_labels = [f"({i+1}) {opt.text}" for i, opt in enumerate(q.options)]
-                is_locked = idx in st.session_state.locked_answers
-                saved_idx = st.session_state.locked_answers.get(idx, None)
-
-                choice = st.radio(
-                    "एक बार विकल्प चुनने के बाद उत्तर लॉक हो जाएगा:",
-                    option_labels,
-                    index=saved_idx,
-                    key=f"radio_q_{idx}",
-                    disabled=is_locked,
-                )
-
-                if choice is not None and not is_locked:
-                    st.session_state.locked_answers[idx] = option_labels.index(choice)
-                    st.rerun()
-
-                if is_locked:
-                    selected_idx = st.session_state.locked_answers[idx]
-                    if selected_idx == q.correct_index:
-                        st.success(f"✅ सही उत्तर! आपने चुना: {option_labels[selected_idx]}")
-                        correct_count += 1
-                    else:
-                        st.error(f"❌ गलत उत्तर! आपने चुना: {option_labels[selected_idx]} | सही उत्तर है: {option_labels[q.correct_index]}")
-
-                    with st.expander("📖 सभी विकल्पों का विस्तृत विश्लेषण देखें", expanded=True):
-                        for o_idx, opt in enumerate(q.options):
-                            if o_idx == q.correct_index:
-                                st.markdown(f"✔️ **({o_idx+1}) {opt.text} (सही):** {opt.explanation}")
-                            elif o_idx == selected_idx:
-                                st.markdown(f"❌ **({o_idx+1}) {opt.text} (आपका गलत चुनाव):** {opt.explanation}")
-                            else:
-                                st.markdown(f"✖️ **({o_idx+1}) {opt.text}:** {opt.explanation}")
-
-        attempted = len(st.session_state.locked_answers)
-        if attempted == total_q:
-            percentage = round((correct_count / total_q) * 100, 1)
-            st.success(f"🏆 **टेस्ट पूरा हुआ! आपका अंतिम स्कोर: {correct_count} / {total_q} ({percentage}%)**")
-        else:
-            st.info(f"📊 प्रगति: **{attempted} / {total_q}** प्रश्न हल किए गए | वर्तमान सही उत्तर: **{correct_count}**")
-
-with tab2:
-    st.subheader("🤖 SAAM - वॉयस और चैट असिस्टेंट")
-    voice_lang = st.selectbox("SAAM की आवाज़ की भाषा:", ["हिंदी", "मराठी", "English"])
-    lang_code = get_lang_code(voice_lang)
-
-    if "saam_messages" not in st.session_state:
-        st.session_state.saam_messages = [{"role": "assistant", "content": "नमस्ते! मैं SAAM हूँ। आप नीचे माइक दबाकर बोल सकते हैं या लिखकर कुछ भी पूछ सकते हैं।"}]
-
-    for msg in st.session_state.saam_messages:
-        with st.chat_message(msg["role"]):
-            st.write(msg["content"])
-            if msg["role"] == "assistant" and "audio" in msg:
-                st.audio(msg["audio"], format="audio/mp3")
-
-    audio_val = st.audio_input("🎙️ माइक दबाकर बोलें (बोलने के बाद Stop दबाएं)")
-    text_val = st.chat_input("या यहाँ लिखकर SAAM से बात करें...")
-
-    if audio_val is not None or text_val:
-        if not api_key:
-            st.warning("⚠️ कृपया सबसे ऊपर अपनी Gemini API Key डालें।")
-        else:
-            client = genai.Client(api_key=api_key.strip())
-            user_prompt_text = text_val
-
-            if audio_val is not None and not text_val:
-                audio_bytes = audio_val.getvalue()
+    function saveSettings() {
+        memory.geminiKey = document.getElementById('gemini-key').value.trim();
+        memory.groqKey = document.getElementById('groq-key').value.trim();
+        saveMemory();
