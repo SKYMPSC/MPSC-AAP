@@ -81,6 +81,7 @@ with tab1:
         "पर्यावरण, जैवविविधता व सामान्य विज्ञान",
         "माझ्या अपलोड केलेल्या PDF नोट्सवर आधारित"
     ])
+    
     q_count = st.selectbox("प्रश्नांची संख्या निवडा:",)
 
     if st.button("नवीन MPSC प्रश्नसंच सुरू करा", type="primary"):
@@ -88,7 +89,7 @@ with tab1:
         with st.spinner(f"⏳ 'Saam' MPSC पॅटर्ननुसार {q_count} प्रश्न तयार करत आहे..."):
             extra = f"खालील नोट्सवर आधारित प्रश्न बनव:\n{st.session_state.pdf_text[:3500]}" if "PDF" in topic and st.session_state.pdf_text else ""
             prompt = f"""MPSC राज्यसेवा पूर्व परीक्षा (Paper-1) अभ्यासक्रमानुसार "{topic}" या विषयावर अचूक {q_count} कठीण आणि विधानात्मक (Statement-based / PYQ पॅटर्न) बहुपर्यायी प्रश्न मराठीत तयार कर. {extra}
-            उत्तर फक्त खालील शुद्ध JSON लिस्टमध्ये दे (इतर कोणताही मजकूर लिहू नकोस):
+            उत्तर फक्त खालील शुद्ध JSON लिस्टमध्ये दे (इतर कोणताही मजकूर किंवा markdown लिहू नकोस):
             [{{"q": "प्रश्नाचा मजकूर", "options": ["पर्याय अ", "पर्याय ब", "पर्याय क", "पर्याय ड"], "ans": "पर्याय अ", "exp": "हा पर्याय का बरोबर आहे आणि इतर पर्याय का चुकले याचे सविस्तर MPSC संदर्भासह स्पष्टीकरण"}}]"""
             
             reply = call_dual_ai(prompt)
@@ -100,7 +101,7 @@ with tab1:
                 except Exception:
                     st.error("प्रश्न तयार करताना तांत्रिक अडचण आली, कृपया पुन्हा बटण दाबा.")
             else:
-                st.warning("⚠️ कृपया डाव्या बाजूच्या सेटिंग्जमध्ये (Sidebar ☰) जाऊन Gemini किंवा Groq API Key टाका!")
+                st.warning("⚠️ कृपया वर डाव्या कोपऱ्यातील '>>' चिन्हावर क्लिक करून Gemini किंवा Groq API Key टाका!")
 
     # प्रश्न दाखवणे (Lock Answer & Hidden Explanation)
     if st.session_state.quiz_data:
@@ -111,7 +112,6 @@ with tab1:
             st.markdown(f"**प्रश्न {idx+1}:** {item['q']}")
             is_locked = idx in st.session_state.locked_answers
             
-            # एकदा उत्तर निवडल्यावर ते लॉक होईल (disabled=True)
             selected = st.radio(
                 "तुमचे उत्तर निवडा (निवडल्यावर लॉक होईल):",
                 item["options"],
@@ -124,7 +124,6 @@ with tab1:
                 st.session_state.locked_answers[idx] = selected
                 st.rerun()
 
-            # उत्तर लॉक झाल्यावरच लपवलेले स्पष्टीकरण दिसेल
             if is_locked:
                 user_ans = st.session_state.locked_answers[idx]
                 if user_ans == item["ans"]:
@@ -135,7 +134,6 @@ with tab1:
                     wrong_cnt += 1
             st.divider()
 
-        # सर्व प्रश्न सोडवून झाल्यावर MPSC मार्किंग नुसार निकाल
         if len(st.session_state.locked_answers) == len(st.session_state.quiz_data):
             score = round((correct_cnt * 2) - (wrong_cnt * (2/3)), 2)
             total = len(st.session_state.quiz_data) * 2
@@ -162,7 +160,7 @@ with tab2:
         
         history_txt = "\n".join([f"{m['role']}: {m['content']}" for m in st.session_state.chat_history[-8:]])
         with st.spinner("Saam विचार करत आहे..."):
-            ai_reply = call_dual_ai(f"मागील संभाषण:\n{history_txt}\n\nनवीन संदेश: {user_msg}\n\n'Saam' म्हणून मराठीत उत्तर दे आणि जर युजरने उद्यासाठी काही आदेश दिला असेल तर तो लक्षात ठेवल्याचे सांग.") or "कृपया आधी डाव्या बाजूच्या Sidebar (☰) मध्ये जाऊन API Key टाका."
+            ai_reply = call_dual_ai(f"मागील संभाषण:\n{history_txt}\n\nनवीन संदेश: {user_msg}\n\n'Saam' म्हणून मराठीत उत्तर दे आणि जर युजरने उद्यासाठी काही आदेश दिला असेल तर तो लक्षात ठेवल्याचे सांग.") or "कृपया आधी वर डाव्या कोपऱ्यातील '>>' चिन्हावर क्लिक करून API Key टाका."
         st.session_state.chat_history.append({"role": "assistant", "content": ai_reply})
         st.rerun()
 
