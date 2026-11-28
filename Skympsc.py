@@ -44,7 +44,7 @@ def call_dual_ai(prompt):
             res = requests.post(url, json={"contents": [{"parts": [{"text": sys_prompt + "\n\n" + prompt}]}]}, timeout=25)
             data = res.json()
             if "candidates" in data and len(data["candidates"]) > 0:
-                return data["candidates"]["content"]["parts"]["text"]
+                return data["candidates"][0]["content"]["parts"][0]["text"]
         except Exception:
             pass
 
@@ -60,7 +60,7 @@ def call_dual_ai(prompt):
             res = requests.post(url, headers=headers, json=payload, timeout=25)
             data = res.json()
             if "choices" in data and len(data["choices"]) > 0:
-                return data["choices"]["message"]["content"]
+                return data["choices"][0]["message"]["content"]
         except Exception:
             pass
 
@@ -71,7 +71,7 @@ tab1, tab2, tab3 = st.tabs(["📝 MPSC क्विझ (Paper-1)", "🎙️ Saam
 
 # --- TAB 1: MPSC QUIZ (LOCK & EXPLAIN) ---
 with tab1:
-    topic = st.selectbox("विषय निवडा (Syllabus नुसार):", [
+    topic = st.selectbox("विषय निवडा (Syllabus नुसार):", (
         "सर्व विषय (Mixed MPSC Paper-1 + PYQ + चालू घडामोडी)",
         "दैनिक चालू घडामोडी व सामान्य ज्ञान (Daily Current Affairs & GK)",
         "महाराष्ट्राचा व भारताचा इतिहास (PYQ + संभाव्य)",
@@ -80,9 +80,9 @@ with tab1:
         "आर्थिक व सामाजिक विकास (अर्थशास्त्र)",
         "पर्यावरण, जैवविविधता व सामान्य विज्ञान",
         "माझ्या अपलोड केलेल्या PDF नोट्सवर आधारित"
-    ])
+    ))
     
-    q_count = st.selectbox("प्रश्नांची संख्या निवडा:",)
+    q_count = st.selectbox("प्रश्नांची संख्या निवडा:", (5, 10, 20))
 
     if st.button("नवीन MPSC प्रश्नसंच सुरू करा", type="primary"):
         st.session_state.locked_answers = {}
@@ -155,7 +155,7 @@ with tab2:
     user_msg = st.chat_input("Saam ला हाक मारा किंवा उद्याचा प्लॅन सांगा...")
     if user_msg:
         st.session_state.chat_history.append({"role": "user", "content": user_msg})
-        if any(w in user_msg for w in ["उद्या", "सुरू", "लक्षात", "टार्गेट"]):
+        if any(w in user_msg for w in ("उद्या", "सुरू", "लक्षात", "टार्गेट")):
             st.session_state.daily_task = user_msg
         
         history_txt = "\n".join([f"{m['role']}: {m['content']}" for m in st.session_state.chat_history[-8:]])
