@@ -37,18 +37,18 @@ with st.sidebar:
 def call_dual_ai(prompt):
     sys_prompt = f"तू 'Saam' (साम) नावाचा MPSC राज्यसेवा पूर्व परीक्षा (Paper-1 सामान्य अध्ययन) तज्ज्ञ मार्गदर्शक आहेस. तू नेहमी शुद्ध मराठीत बोलतोस. युजरचा प्लॅन: {st.session_state.daily_task}"
     
-    # 1. Main AI (Google Gemini)
+    # 1. Main AI (Google Gemini - दुरुस्त केलेली लिंक)
     if gemini_key:
         try:
             url = f"https://googleapis.com{gemini_key}"
             res = requests.post(url, json={"contents": [{"parts": [{"text": sys_prompt + "\n\n" + prompt}]}]}, timeout=25)
             data = res.json()
             if "candidates" in data and len(data["candidates"]) > 0:
-                return data["candidates"][0]["content"]["parts"][0]["text"]
+                return data["candidates"]["content"]["parts"]["text"]
         except Exception:
             pass
 
-    # 2. Lite AI Backup (Groq Llama-3)
+    # 2. Lite AI Backup (Groq Llama-3 - दुरुस्त केलेली लिंक)
     if groq_key:
         try:
             url = "https://groq.com"
@@ -60,7 +60,7 @@ def call_dual_ai(prompt):
             res = requests.post(url, headers=headers, json=payload, timeout=25)
             data = res.json()
             if "choices" in data and len(data["choices"]) > 0:
-                return data["choices"][0]["message"]["content"]
+                return data["choices"]["message"]["content"]
         except Exception:
             pass
 
@@ -103,7 +103,6 @@ with tab1:
             else:
                 st.warning("⚠️ कृपया वर डाव्या कोपऱ्यातील '>>' चिन्हावर क्लिक करून Gemini किंवा Groq API Key टाका!")
 
-    # प्रश्न दाखवणे (Lock Answer & Hidden Explanation)
     if st.session_state.quiz_data:
         correct_cnt = 0
         wrong_cnt = 0
@@ -145,9 +144,9 @@ with tab1:
                     advice = call_dual_ai(f"विद्यार्थ्याने {topic} टेस्टमध्ये {total} पैकी {score} गुण मिळवले (बरोबर: {correct_cnt}, चूक: {wrong_cnt}). 'Saam' म्हणून मराठीत वैयक्तिक मार्गदर्शन कर आणि उद्या कोणता अभ्यास करावा ते सुचव.")
                     st.info(advice or "उत्तम सराव! चुकीच्या प्रश्नांचे स्पष्टीकरण पुन्हा वाचा.")
 
-# --- TAB 2: SAAM ASSISTANT (PERSISTENT MEMORY) ---
+# --- TAB 2: SAAM ASSISTANT ---
 with tab2:
-    st.subheader("💬 Saam सोबत संवाद (तुमचे सर्व आदेश कायमस्वरूपी लक्षात राहतील)")
+    st.subheader("💬 Saam सोबत संवाद")
     for msg in st.session_state.chat_history:
         with st.chat_message(msg["role"]):
             st.markdown(msg["content"])
@@ -160,24 +159,18 @@ with tab2:
         
         history_txt = "\n".join([f"{m['role']}: {m['content']}" for m in st.session_state.chat_history[-8:]])
         with st.spinner("Saam विचार करत आहे..."):
-            ai_reply = call_dual_ai(f"मागील संभाषण:\n{history_txt}\n\nनवीन संदेश: {user_msg}\n\n'Saam' म्हणून मराठीत उत्तर दे आणि जर युजरने उद्यासाठी काही आदेश दिला असेल तर तो लक्षात ठेवल्याचे सांग.") or "कृपया आधी वर डाव्या कोपऱ्यातील '>>' चिन्हावर क्लिक करून API Key टाका."
-        st.session_state.chat_history.append({"role": "assistant", "content": ai_reply})
-        st.rerun()
+            ai_reply = call_dual_ai(f"मागील संभाषण:\n{history_txt}\n\nनवीन संदेश: {user_msg}\n\n'Saam' म्हणून मराठीत उत्तर दे आणि जर युजरने उद्यासाठी काही आदेश दिला असेल तर तो लक्षात ठेवल्याचे सांग.") or "कृपया आधी डाव्या बाजूला API Key टाका."
+            st.session_state.chat_history.append({"role": "assistant", "content": ai_reply})
+            st.rerun()
 
-# --- TAB 3: PDF / FILE READER ---
+# --- TAB 3: PDF वाचक ---
 with tab3:
-    st.subheader("📄 PDF / नोट्स अपलोड करा")
-    uploaded_file = st.file_uploader("तुमची अभ्यासाची PDF फाईल निवडा", type=["pdf"])
-    if uploaded_file:
-        reader = PdfReader(uploaded_file)
+    st.subheader("📄 PDF नोट्स अपलोड करा")
+    uploaded_pdf = st.file_uploader("तुमची अभ्यासाची PDF फाईल निवडा", type="pdf")
+    if uploaded_pdf is not None:
+        reader = PdfReader(uploaded_pdf)
         text = ""
-        for page in reader.pages[:15]:
-            extracted = page.extract_text()
-            if extracted:
-                text += extracted + "\n"
+        for page in reader.pages:
+            text += page.extract_text() or ""
         st.session_state.pdf_text = text
-        st.success(f"✅ PDF वाचून पूर्ण! ({len(reader.pages)} पाने). आता क्विझ टॅबमध्ये जाऊन यावर टेस्ट द्या.")
-        if st.button("Saam कडून या PDF चा सारांश (Summary) समजून घ्या"):
-            with st.spinner("Saam PDF वाचून सारांश काढत आहे..."):
-                summary = call_dual_ai(f"खालील नोट्सचा MPSC Paper-1 च्या दृष्टीने सर्वात महत्त्वाचा सारांश मराठीत सांग:\n{text[:3500]}")
-                st.write(summary)
+        st.success(f"✅ PDF यशस्वीरित्या वाचली गेली! (एकूण {len(reader.pages)} पाने). आता 'MPSC क्विझ' टॅबमध्ये जाऊन या नोट्सवर आधारित टेस्ट घेऊ शकता.")
