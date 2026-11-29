@@ -37,22 +37,24 @@ with st.sidebar:
 def call_dual_ai(prompt):
     sys_prompt = f"तू 'Saam' (साम) नावाचा MPSC राज्यसेवा पूर्व परीक्षा (Paper-1 सामान्य अध्ययन) तज्ज्ञ मार्गदर्शक आहेस. तू नेहमी शुद्ध मराठीत बोलतोस. युजरचा प्लॅन: {st.session_state.daily_task}"
     
-    # 1. Main AI (Google Gemini - दुरुस्त केलेली लिंक)
+    # 1. Main AI (Google Gemini)
     if gemini_key:
         try:
-            url = f"https://googleapis.com{gemini_key}"
+            url = f"https://googleapis.com{gemini_key.strip()}"
             res = requests.post(url, json={"contents": [{"parts": [{"text": sys_prompt + "\n\n" + prompt}]}]}, timeout=25)
             data = res.json()
             if "candidates" in data and len(data["candidates"]) > 0:
-                return data["candidates"]["content"]["parts"]["text"]
-        except Exception:
-            pass
+                return data["candidates"][0]["content"]["parts"][0]["text"]
+            elif "error" in data:
+                st.error(f"Gemini Error: {data['error'].get('message')}")
+        except Exception as e:
+            st.error(f"Connection Error: {e}")
 
-    # 2. Lite AI Backup (Groq Llama-3 - दुरुस्त केलेली लिंक)
+    # 2. Lite AI Backup (Groq Llama-3)
     if groq_key:
         try:
             url = "https://groq.com"
-            headers = {"Authorization": f"Bearer {groq_key}", "Content-Type": "application/json"}
+            headers = {"Authorization": f"Bearer {groq_key.strip()}", "Content-Type": "application/json"}
             payload = {
                 "model": "llama-3.3-70b-versatile",
                 "messages": [{"role": "system", "content": sys_prompt}, {"role": "user", "content": prompt}]
@@ -60,9 +62,11 @@ def call_dual_ai(prompt):
             res = requests.post(url, headers=headers, json=payload, timeout=25)
             data = res.json()
             if "choices" in data and len(data["choices"]) > 0:
-                return data["choices"]["message"]["content"]
-        except Exception:
-            pass
+                return data["choices"][0]["message"]["content"]
+            elif "error" in data:
+                st.error(f"Groq Error: {data['error'].get('message')}")
+        except Exception as e:
+            st.error(f"Groq Connection Error: {e}")
 
     return None
 
